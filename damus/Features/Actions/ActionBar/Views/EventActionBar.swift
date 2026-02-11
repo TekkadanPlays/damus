@@ -243,7 +243,7 @@ struct EventActionBar: View {
     }
     
     func fetchEventRelayURLStrings() async -> [RelayURL] {
-        let relays = await damus_state.nostrNetwork.relaysForEvent(event: event)
+        let relays = await damus_state.nostrNetwork.relaysForEvent(event: event, authorRelayListCache: damus_state.authorRelayListCache)
         if !relays.isEmpty {
             return relays.prefix(Constants.MAX_SHARE_RELAYS).map { $0 }
         }
@@ -304,7 +304,7 @@ struct EventActionBar: View {
 
     func send_like(emoji: String) async {
         guard let keypair = damus_state.keypair.to_full(),
-              let like_ev = await make_like_event(keypair: keypair, liked: event, content: emoji, relayURL: damus_state.nostrNetwork.relaysForEvent(event: event).first) else {
+              let like_ev = await make_like_event(keypair: keypair, liked: event, content: emoji, relayURL: damus_state.nostrNetwork.relaysForEvent(event: event, authorRelayListCache: damus_state.authorRelayListCache).first) else {
             return
         }
 

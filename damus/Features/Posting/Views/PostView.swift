@@ -1029,10 +1029,10 @@ func build_post(state: DamusState, post: NSAttributedString, action: PostAction,
     switch action {
     case .replying_to(let replying_to):
         // start off with the reply tags
-        tags = nip10_reply_tags(replying_to: replying_to, keypair: state.keypair, relayURL: await state.nostrNetwork.relaysForEvent(event: replying_to).first)
+        tags = nip10_reply_tags(replying_to: replying_to, keypair: state.keypair, relayURL: await state.nostrNetwork.relaysForEvent(event: replying_to, authorRelayListCache: state.authorRelayListCache).first)
 
     case .quoting(let ev):
-        let relay_urls = await state.nostrNetwork.relaysForEvent(event: ev)
+        let relay_urls = await state.nostrNetwork.relaysForEvent(event: ev, authorRelayListCache: state.authorRelayListCache)
         let nevent = Bech32Object.encode(.nevent(NEvent(event: ev, relays: relay_urls.prefix(4).map { $0 })))
         content.append("\n\nnostr:\(nevent)")
 

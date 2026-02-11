@@ -65,7 +65,7 @@ struct MenuItems: View {
     }
 
     func event_relay_url_strings() async -> [RelayURL] {
-        let relays = await damus_state.nostrNetwork.relaysForEvent(event: event)
+        let relays = await damus_state.nostrNetwork.relaysForEvent(event: event, authorRelayListCache: damus_state.authorRelayListCache)
         if !relays.isEmpty {
             return relays.prefix(Constants.MAX_SHARE_RELAYS).map { $0 }
         }

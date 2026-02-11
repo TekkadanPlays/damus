@@ -35,7 +35,7 @@ struct ShareAction: View {
     }
     
     func fetchEventRelayURLStrings() async -> [RelayURL] {
-        let relays = await userProfile.damus.nostrNetwork.relaysForEvent(event: event)
+        let relays = await userProfile.damus.nostrNetwork.relaysForEvent(event: event, authorRelayListCache: userProfile.damus.authorRelayListCache)
         if !relays.isEmpty {
             return relays.prefix(Constants.MAX_SHARE_RELAYS).map { $0 }
         }

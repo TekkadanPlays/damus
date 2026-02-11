@@ -22,7 +22,7 @@ struct RepostAction: View {
                 
                 Task {
                     guard let keypair = self.damus_state.keypair.to_full(),
-                          let boost = await make_boost_event(keypair: keypair, boosted: self.event, relayURL: damus_state.nostrNetwork.relaysForEvent(event: self.event).first) else {
+                          let boost = await make_boost_event(keypair: keypair, boosted: self.event, relayURL: damus_state.nostrNetwork.relaysForEvent(event: self.event, authorRelayListCache: damus_state.authorRelayListCache).first) else {
                         return
                     }
                     
