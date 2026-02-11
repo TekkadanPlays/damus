@@ -209,14 +209,20 @@ class NostrNetworkManager {
     }
 
     @MainActor
-    func relaysForEvent(event: NostrEvent) async -> [RelayURL] {
-        // TODO(tyiu) Ideally this list would be sorted by the event author's outbox relay preferences
-        // and reliability of relays to maximize chances of others finding this event.
-        if let relays = await pool.seen[event.id] {
-            return Array(relays)
-        }
+    func relaysForEvent(event: NostrEvent, authorRelayListCache: AuthorRelayListCache) async -> [RelayURL] {
+        guard let seenRelays = await pool.seen[event.id] else { return [] }
 
-        return []
+        // Sort relays so the author's WRITE (outbox) relays come first,
+        // maximizing the chance that others will find this event.
+        let outboxRelays = await authorRelayListCache.getWriteRelays(for: event.pubkey) ?? []
+        let outboxSet = Set(outboxRelays)
+
+        return Array(seenRelays).sorted { a, b in
+            let aIsOutbox = outboxSet.contains(a)
+            let bIsOutbox = outboxSet.contains(b)
+            if aIsOutbox != bIsOutbox { return aIsOutbox }
+            return false
+        }
     }
     
     // TODO: ORGANIZE THESE

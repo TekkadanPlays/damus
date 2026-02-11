@@ -475,6 +475,31 @@ extension NostrNetworkManager {
             return await fetchFromRelays(filter: filter, relays: nil, timeout: totalTimeout)
         }
 
+        /// Finds a non-replaceable event, enriching relay hints with the author's WRITE (outbox) relays.
+        ///
+        /// This is the outbox-aware variant of `lookup(noteId:to:timeout:)`. When an `authorPubkey`
+        /// is provided, the method looks up the author's WRITE relays from the cache and merges
+        /// them into the hint set, increasing the chance of finding events on niche relays.
+        ///
+        /// - Parameters:
+        ///   - noteId: The ID of the note to look up.
+        ///   - authorPubkey: The pubkey of the note's author, used to resolve outbox relays.
+        ///   - targetRelays: Optional relay hints (e.g. from event tags).
+        ///   - authorRelayListCache: The cache to look up the author's WRITE relays.
+        ///   - timeout: Total deadline for the lookup.
+        /// - Returns: The matching note, or `nil` if not found.
+        func lookupWithOutbox(noteId: NoteId, authorPubkey: Pubkey, to targetRelays: [RelayURL]? = nil, authorRelayListCache: AuthorRelayListCache, timeout: Duration? = nil) async throws -> NdbNoteLender? {
+            // Merge explicit relay hints with the author's outbox (WRITE) relays
+            var mergedHints = targetRelays ?? []
+            if let outboxRelays = await authorRelayListCache.getWriteRelays(for: authorPubkey) {
+                let existingSet = Set(mergedHints)
+                let newRelays = outboxRelays.filter { !existingSet.contains($0) }
+                mergedHints.append(contentsOf: newRelays)
+            }
+
+            return try await lookup(noteId: noteId, to: mergedHints.isEmpty ? nil : mergedHints, timeout: timeout)
+        }
+
         /// Fetches the first event matching the filter from the specified relays.
         ///
         /// - Parameters:
