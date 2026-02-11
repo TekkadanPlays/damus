@@ -188,6 +188,58 @@ actor PostBox {
             await flush_event(posted_ev)
         }
     }
+
+    /// Sends an event using the outbox model (NIP-65).
+    ///
+    /// In addition to the author's own relays, this method resolves the READ
+    /// (inbox) relays of every `p`-tagged pubkey from the cache and includes
+    /// them in the relay set. Ephemeral relays are acquired for any outbox
+    /// targets not already in the pool and released after flushing.
+    ///
+    /// - Parameters:
+    ///   - event: The signed Nostr event to publish.
+    ///   - authorRelayListCache: The cache used to look up tagged users' relay lists.
+    ///   - skip_ephemeral: Whether to skip ephemeral relays for the author's own relay set. Outbox targets are never skipped.
+    ///   - delay: Optional delay before flushing.
+    ///   - on_flush: Optional callback when the event is flushed.
+    func sendWithOutbox(_ event: NostrEvent, authorRelayListCache: AuthorRelayListCache, skip_ephemeral: Bool = true, delay: TimeInterval? = nil, on_flush: OnFlush? = nil) async {
+        // Don't add event if we already have it
+        guard events[event.id] == nil else { return }
+
+        // Start with the author's own relays (the default set)
+        var relaySet = Set(await pool.our_descriptors.map { $0.url })
+
+        // Collect READ relays of every p-tagged pubkey (their inbox)
+        var outboxRelays: [RelayURL] = []
+        for taggedPubkey in event.referenced_pubkeys {
+            guard let readRelays = await authorRelayListCache.getReadRelays(for: taggedPubkey) else { continue }
+            outboxRelays.append(contentsOf: readRelays)
+        }
+
+        // Deduplicate and find relays not already in the pool
+        let uniqueOutbox = Set(outboxRelays).subtracting(relaySet)
+        if !uniqueOutbox.isEmpty {
+            // Acquire ephemeral relays so the pool can reach them
+            await pool.acquireEphemeralRelays(Array(uniqueOutbox))
+            let connected = await pool.ensureConnected(to: Array(uniqueOutbox))
+            relaySet.formUnion(connected)
+        }
+
+        let remaining = Array(relaySet)
+        let after = delay.map { d in Date.now.addingTimeInterval(d) }
+        let posted_ev = PostedEvent(event: event, remaining: remaining, skip_ephemeral: false, flush_after: after, on_flush: on_flush)
+
+        events[event.id] = posted_ev
+
+        if after == nil {
+            await flush_event(posted_ev)
+        }
+
+        // Release ephemeral relays after flushing so they can be cleaned up
+        if !uniqueOutbox.isEmpty {
+            await pool.releaseEphemeralRelays(Array(uniqueOutbox))
+        }
+    }
 }
 
 

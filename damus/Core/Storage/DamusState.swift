@@ -38,6 +38,7 @@ class DamusState: HeadlessDamusState, ObservableObject {
     var push_notification_client: PushNotificationClient
     let emoji_provider: EmojiProvider
     let favicon_cache: FaviconCache
+    let authorRelayListCache: AuthorRelayListCache
     private(set) var nostrNetwork: NostrNetworkManager
     var snapshotManager: DatabaseSnapshotManager
 
@@ -73,6 +74,7 @@ class DamusState: HeadlessDamusState, ObservableObject {
         self.push_notification_client = PushNotificationClient(keypair: keypair, settings: settings)
         self.emoji_provider = emoji_provider
         self.favicon_cache = FaviconCache()
+        self.authorRelayListCache = AuthorRelayListCache()
 
         let networkManagerDelegate = NostrNetworkManagerDelegate(settings: settings, contacts: contacts, ndb: ndb, keypair: keypair, relayModelCache: relay_model_cache, relayFilters: relay_filters)
         let nostrNetwork = NostrNetworkManager(delegate: networkManagerDelegate, addNdbToRelayPool: addNdbToRelayPool)
@@ -211,6 +213,11 @@ class DamusState: HeadlessDamusState, ObservableObject {
             emoji_provider: DefaultEmojiProvider(showAllVariations: true),
             favicon_cache: FaviconCache()
         )
+    }
+
+    /// Clears the author relay list cache. Call on logout or account switch.
+    func clearAuthorRelayListCache() {
+        Task { await authorRelayListCache.clear() }
     }
 }
 
